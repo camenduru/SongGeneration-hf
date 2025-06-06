@@ -53,7 +53,7 @@ def generate_song(description, lyric, prompt_audio=None):
         print("Using prompt audio for generation")
     
     # 从文件中加载示例音频
-    audio_path = "./sample/example.mp3"
+    audio_path = os.path.join(os.path.dirname(__file__), "sample/example.mp3")
     audio_data, sample_rate = librosa.load(audio_path, sr=None)  # 保持原始采样率
     
     
