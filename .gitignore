@@ -6,3 +6,4 @@ sample/generated/
 ckpt
 third_party
 .cache
+tmp
