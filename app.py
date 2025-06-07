@@ -6,6 +6,8 @@ from datetime import datetime
 import os
 import sys
 import librosa
+import os.path as op
+PROJ_DIR = os.path.dirname(os.path.abspath(__file__))
 
 EXAMPLE_DESC = """female, dark, pop, sad, piano and drums, the bpm is 125."""
 EXAMPLE_LYRICS = """

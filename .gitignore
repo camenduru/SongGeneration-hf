@@ -1,3 +1,5 @@
 launchs/
 **/__pycache__
 sample/generated/
+.bash_history
+.config
