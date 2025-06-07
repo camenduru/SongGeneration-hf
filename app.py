@@ -7,7 +7,11 @@ import os
 import sys
 import librosa
 import os.path as op
-PROJ_DIR = os.path.dirname(os.path.abspath(__file__))
+APP_DIR = op.dirname(op.abspath(__file__))
+
+from download import download_model
+# 下载模型
+download_model(APP_DIR)
 
 EXAMPLE_DESC = """female, dark, pop, sad, piano and drums, the bpm is 125."""
 EXAMPLE_LYRICS = """
