@@ -24,6 +24,7 @@ class LeVoInference(torch.nn.Module):
         torch.backends.cudnn.enabled = False 
         OmegaConf.register_new_resolver("eval", lambda x: eval(x))
         OmegaConf.register_new_resolver("concat", lambda *x: [xxx for xx in x for xxx in xx])
+        OmegaConf.register_new_resolver("get_fname", lambda: 'default')
         OmegaConf.register_new_resolver("load_yaml", lambda x: list(OmegaConf.load(x)))
 
         self.cfg = OmegaConf.load(cfg_path)
