@@ -5,6 +5,7 @@ import random
 import torch.nn as nn
 import typing as tp
 import torch.nn.functional as F
+from tqdm import tqdm
 from dataclasses import dataclass
 from codeclm.models.levo import CausalLM, LlamaConfig
 from codeclm.modules.streaming import StreamingModule
@@ -421,7 +422,7 @@ class LmModel(StreamingModule):
         with self.streaming():
             gen_sequence_len = gen_sequence.shape[-1]  # gen_sequence shape is [B, K, S]
             prev_offset = 0
-            for offset in range(start_offset_sequence, gen_sequence_len):
+            for offset in tqdm(range(start_offset_sequence, gen_sequence_len)):
                 # get current sequence (note that the streaming API is providing the caching over previous offsets)
                 curr_sequence = gen_sequence[..., prev_offset:offset]
                 curr_mask = mask[None, ..., prev_offset:offset].expand(B, -1, -1)

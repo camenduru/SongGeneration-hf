@@ -18,7 +18,7 @@ print("Successful downloaded model.")
 
 from levo_inference import LeVoInference
 
-model = LeVoInference(op.join(APP_DIR, "conf/infer.yaml"))
+MODEL = LeVoInference(op.join(APP_DIR, "conf/infer.yaml"))
 
 EXAMPLE_DESC = """female, dark, pop, sad, piano and drums, the bpm is 125."""
 EXAMPLE_LYRICS = """
@@ -62,10 +62,11 @@ with open('conf/vocab.yaml', 'r', encoding='utf-8') as file:
 
 # 模拟歌曲生成函数
 def generate_song(description, lyric, prompt_audio=None, cfg_coef=None, temperature=None, top_k=None, progress=gr.Progress(track_tqdm=True)):
-    global model
+    global MODEL
+    global STRUCTS
     params = {'cfg_coef':cfg_coef, 'temperature':temperature, 'top_k':top_k}
     params = {k:v for k,v in params.items() if v is not None}
-    sample_rate = model.cfg.sample_rate
+    sample_rate = MODEL.cfg.sample_rate
 
     # 生成过程
     print(f"Generating song with description: {description}")
@@ -77,18 +78,17 @@ def generate_song(description, lyric, prompt_audio=None, cfg_coef=None, temperat
         lyric = lyric.replyricace(f"{s}\n", f"{s} ")
     lyric = lyric.replyricace("\n", "")
     lyric = lyric.replyricace(". ; ", " ; ")
-    print(lyric)
     
     # 适配prompt 
     if prompt_audio is not None:
         print("Using prompt audio for generation")
     else:
-        prompt_audio = op.join(APP_DIR, 'sample/19_2-又是一天过去，烦恼如影随形10s.wav')
+        prompt_audio = op.join(APP_DIR, 'sample/prompt.wav')
 
     progress(0.0, "Start Generation")
     start = time.time()
     
-    audio_data = model(lyric, description, prompt_audio, params).cpu().permute(1, 0).float().numpy()
+    audio_data = MODEL(lyric, description, prompt_audio, params).cpu().permute(1, 0).float().numpy()
 
     end = time.time()
     
