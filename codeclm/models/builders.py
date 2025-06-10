@@ -16,7 +16,6 @@ from codeclm.modules.conditioners import (
     BaseConditioner,
     QwTokenizerConditioner,
     QwTextConditioner,
-    PhonemeTokenizerConditioner,
     QuantizedEmbeddingConditioner,
     ConditionerProvider,
     ConditionFuser,
@@ -99,11 +98,6 @@ def get_conditioner_provider(output_dim: int, cfg: omegaconf.DictConfig) -> Cond
             )
         elif model_type == "QwTextTokenizer":
             conditioners[str(cond)] = QwTextConditioner(
-                output_dim=output_dim,
-                **model_args
-            )
-        elif model_type == 'PhonemeTokenizer':
-            conditioners[str(cond)] = PhonemeTokenizerConditioner(                                                 
                 output_dim=output_dim,
                 **model_args
             )

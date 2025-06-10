@@ -66,13 +66,17 @@ class LmModel(StreamingModule):
                  intermediate_size: int = 4096,
                  num_heads: int = 8,
                  norm: str = 'layer_norm', norm_first: bool = False,
-                 bias_proj: bool = True,
                  weight_init: tp.Optional[str] = None, depthwise_init: tp.Optional[str] = None,
                  zero_bias_init: bool = False, cfg_dropout: float = 0, cfg_coef: float = 1.0,
                  attribute_dropout: tp.Dict[str, tp.Dict[str, float]] = {}, 
-                 lm_type = 'Llama', 
                  num_layers=16,
+                 max_position_embeddings: int = 8196,
+                 max_position_embeddings_sub: int = 10000,
+                 rope_theta: float = 100000.0,
+                 rope_theta_sub: float = 500000.0,
+                 num_layers_sub: int = 12,
                  cfg = None,
+                 use_flash_attn_2: bool = True,
                  **kwargs):
         super().__init__()
 
@@ -89,8 +93,6 @@ class LmModel(StreamingModule):
         self.cfg = cfg
         self.pattern_provider = pattern_provider
         self.emb = nn.ModuleList([nn.Embedding(input_emb_dim, dim)])
-        # if 'activation' in kwargs:
-        #     kwargs['activation'] = get_activation_fn(kwargs['activation'])
                 
         model_cfg = LlamaConfig(
             hidden_size=dim,
@@ -100,12 +102,10 @@ class LmModel(StreamingModule):
             num_key_value_heads = num_heads,
             vocab_size = self.code_size,
             use_cache=False,
-            max_position_embeddings=8196,
-            _flash_attn_2_enabled=True,
+            max_position_embeddings=max_position_embeddings,
             rms_norm_eps= 1e-5,
-            rope_theta= 100000.0,
-            use_flash_attn_2=True,
-            attn_implementation="flash_attention_2"
+            rope_theta= rope_theta,
+            _flash_attn_2_enabled=use_flash_attn_2,
         )
 
         self.transformer = CausalLM(model_cfg)
@@ -114,23 +114,22 @@ class LmModel(StreamingModule):
             nn.GELU(),
             nn.Linear(dim, dim)
         )
-        self.layer2_emb = nn.ModuleList([nn.Embedding(input_emb_dim, dim) #, lr=emb_lr) 
+        self.layer2_emb = nn.ModuleList([nn.Embedding(input_emb_dim, dim)
                                   for _ in range(self.code_depth)])
         sub_model_cfg = LlamaConfig(
             hidden_size=dim,
             intermediate_size = intermediate_size,
             num_attention_heads = num_heads,
-            num_hidden_layers = 12,
+            num_hidden_layers = num_layers_sub,
             num_key_value_heads = num_heads,
             vocab_size = self.code_size,
             use_cache=False,
-            max_position_embeddings=10000,
+            max_position_embeddings=max_position_embeddings_sub,
             rms_norm_eps= 1e-5,
-            rope_theta= 500000.0,
-            _flash_attn_2_enabled=True,
-            use_flash_attn_2=True,
-            attn_implementation="flash_attention_2"
+            rope_theta= rope_theta_sub,
+            _flash_attn_2_enabled=use_flash_attn_2,
         )
+
         self.transformer2 = CausalLM(sub_model_cfg)
         self.out_norm: tp.Optional[nn.Module] = None
         if norm_first:
@@ -208,15 +207,9 @@ class LmModel(StreamingModule):
                     if descriptions is not None:
                         attr["text"]["type_info"] = descriptions[i]
                 attributes.append(attr)
-            # print("before cfg dropout", attributes)
             attributes = self.cfg_dropout(attributes)   # drop ALL conditions
-            # print("after cfg dropout", attributes)
             attributes = self.att_dropout(attributes)   # selectively drop some attributes (text, wav, or more fine-grained)
-            # print("after attribute dropout", attributes)
-            # attribute to discrete tokenized ids
             tokenized = self.condition_provider.tokenize(attributes)
-            # print("after tokenize", attributes)
-            # discrete tokenized ids to continuous embeddings
             condition_tensors = self.condition_provider(tokenized)
         else:
             conditions = []
@@ -418,6 +411,7 @@ class LmModel(StreamingModule):
         assert start_offset_sequence is not None
         is_end = torch.zeros((B, self.code_depth, 1)).bool().to(device)
         ignore_tokens = audio_qt_embs[0][0]
+        ignore_tokens = ignore_tokens[ignore_tokens < 16384]
         # 5) auto-regressive sampling
         with self.streaming():
             gen_sequence_len = gen_sequence.shape[-1]  # gen_sequence shape is [B, K, S]
@@ -457,7 +451,6 @@ class LmModel(StreamingModule):
                 if torch.all(is_end):
                     gen_sequence = gen_sequence[..., :offset+1]
                     break
-                
                 prev_offset = offset
                 
         # ensure sequence has been entirely filled
@@ -529,7 +522,7 @@ class LmModel(StreamingModule):
                 logits[:, q, :tmp] /= (1.1 ** q_count[:tmp])
 
         # Apply softmax for sampling if temp > 0. Else, do greedy sampling to avoid zero division error.
-        if(ignore_tokens is not None):
+        if(ignore_tokens is not None and len(ignore_tokens) > 0):
             logits[0][0][ignore_tokens.to(torch.int)] = float('-inf')
         if use_sampling and temp > 0.0:
             probs = torch.softmax(logits / temp, dim=-1)

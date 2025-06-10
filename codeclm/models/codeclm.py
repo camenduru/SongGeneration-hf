@@ -208,29 +208,29 @@ class CodecLM:
             elif melody_tokens.shape[-1] < target_melody_token_len:
                 melody_tokens = torch.cat([melody_tokens, torch.full((1,1,target_melody_token_len - melody_tokens.shape[-1]), 16385, device=self.device).long()], dim=-1)
         if self.seperate_tokenizer is not None:
-            if vocal_wavs is not None:
+            if bgm_wavs is None:
+                assert vocal_wavs is None, "vocal_wavs is not None when bgm_wavs is None"
+                bgm_tokens = torch.full((1,1,target_melody_token_len), 16385, device=self.device).long()
+                vocal_tokens = torch.full((1,1,target_melody_token_len), 16385, device=self.device).long()
+            else:
+                assert vocal_wavs is not None, "vocal_wavs is None when bgm_wavs is not None"
                 if type(vocal_wavs) == list:
                     vocal_wavs = torch.stack(vocal_wavs, dim=0)
-                if bgm_wavs is None:
-                    use_bgm = False
-                    bgm_wavs = torch.zeros_like(vocal_wavs)
-                    bgm_wavs[:, 0] = 1.0
-                    bgm_wavs[:, 1:] = torch.randn_like(bgm_wavs[:, 1:])* 0.0003
-                else:
-                    use_bgm = True
-                    if type(bgm_wavs) == list:
-                        bgm_wavs = torch.stack(bgm_wavs, dim=0)
+                if type(bgm_wavs) == list:
+                    bgm_wavs = torch.stack(bgm_wavs, dim=0)
                 vocal_wavs = vocal_wavs.to(self.device)
                 bgm_wavs = bgm_wavs.to(self.device)
-                vocal_tokens, bgm_tokens = self.seperate_tokenizer.encode(vocal_wavs, bgm_wavs)
+                if melody_is_wav:
+                    vocal_tokens, bgm_tokens = self.seperate_tokenizer.encode(vocal_wavs, bgm_wavs)
+                else:
+                    vocal_tokens = vocal_wavs
+                    bgm_tokens = bgm_wavs
                 assert len(vocal_tokens.shape) == len(bgm_tokens.shape) == 3, \
                     f"vocal and bgm tokens should have a shape [B, C, T]! " \
                     f"got vocal len={vocal_tokens.shape}, and bgm len={bgm_tokens.shape}"
                 assert vocal_tokens.shape[-1] == bgm_tokens.shape[-1], \
                     f"vocal and bgm tokens should have the same length! " \
                     f"got vocal len={vocal_tokens.shape[-1]}, and bgm len={bgm_tokens.shape[-1]}"
-                if not use_bgm:
-                    bgm_tokens = torch.full_like(bgm_tokens, 16385)
                 if bgm_tokens.shape[-1] > target_melody_token_len:
                     bgm_tokens = bgm_tokens[...,:target_melody_token_len]
                 elif bgm_tokens.shape[-1] < target_melody_token_len:
@@ -239,10 +239,6 @@ class CodecLM:
                     vocal_tokens = vocal_tokens[...,:target_melody_token_len]
                 elif vocal_tokens.shape[-1] < target_melody_token_len:
                     vocal_tokens = torch.cat([vocal_tokens, torch.full((1,1,target_melody_token_len - vocal_tokens.shape[-1]), 16385, device=self.device).long()], dim=-1)
-            else:
-                bgm_tokens = torch.full((1,1,target_melody_token_len), 16385, device=self.device).long()
-                vocal_tokens = torch.full((1,1,target_melody_token_len), 16385, device=self.device).long()
-        
             melody_tokens = torch.cat([melody_tokens, vocal_tokens, bgm_tokens], dim=1)
         assert melody_tokens.shape[-1] == target_melody_token_len
         audio_qt_embs = melody_tokens.long()

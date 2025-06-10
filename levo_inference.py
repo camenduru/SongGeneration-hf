@@ -18,7 +18,7 @@ from separator import Separator
 
 
 class LeVoInference(torch.nn.Module):
-    def __init__(self, cfg_path):
+    def __init__(self, ckpt_path):
         super().__init__()
 
         torch.backends.cudnn.enabled = False 
@@ -27,12 +27,15 @@ class LeVoInference(torch.nn.Module):
         OmegaConf.register_new_resolver("get_fname", lambda: 'default')
         OmegaConf.register_new_resolver("load_yaml", lambda x: list(OmegaConf.load(x)))
 
+        cfg_path = os.path.join(ckpt_path, 'config.yaml')
+        pt_path = os.path.join(ckpt_path, 'model.pt')
+
         self.cfg = OmegaConf.load(cfg_path)
         self.cfg.mode = 'inference'
         self.max_duration = self.cfg.max_dur
 
         # Define model or load pretrained model
-        model_light = CodecLM_PL(self.cfg)
+        model_light = CodecLM_PL(self.cfg, pt_path)
 
         model_light = model_light.eval().cuda()
         model_light.audiolm.cfg = self.cfg
@@ -63,15 +66,28 @@ class LeVoInference(torch.nn.Module):
 
         self.model.set_generation_params(**self.default_params)
 
-
-    def forward(self, lyric: str, description: str, prompt_audio_path: os.PathLike = None, params = dict()):
+    def forward(self, lyric: str, description: str = None, prompt_audio_path: os.PathLike = None, genre: str = None, auto_prompt_path: os.PathLike = None, params = dict()):
         params = {**self.default_params, **params}
         self.model.set_generation_params(**params)
 
-        if prompt_audio_path is None:
-            pmt_wav, vocal_wav, bgm_wav = None, None, None
-        else:
+        if prompt_audio_path is not None:
             pmt_wav, vocal_wav, bgm_wav = self.separator.run(prompt_audio_path)
+            melody_is_wav = True
+        elif genre is not None and auto_prompt_path is not None:
+            auto_prompt = torch.load(auto_prompt_path)
+            if genre == "Auto": 
+                prompt_token = merge_prompt[np.random.randint(0, len(merge_prompt))]
+            else:
+                prompt_token = auto_prompt[genre][np.random.randint(0, len(auto_prompt[genre]))]
+            pmt_wav = prompt_token[:,[0],:]
+            vocal_wav = prompt_token[:,[1],:]
+            bgm_wav = prompt_token[:,[2],:]
+            melody_is_wav = False
+        else:
+            pmt_wav = None
+            vocal_wav = None
+            bgm_wav = None
+            melody_is_wav = True
 
         generate_inp = {
             'lyrics': [lyric.replace("  ", " ")],
@@ -79,6 +95,7 @@ class LeVoInference(torch.nn.Module):
             'melody_wavs': pmt_wav,
             'vocal_wavs': vocal_wav,
             'bgm_wavs': bgm_wav,
+            'melody_is_wav': melody_is_wav,
         }
 
         with torch.autocast(device_type="cuda", dtype=torch.float16):
@@ -91,38 +108,3 @@ class LeVoInference(torch.nn.Module):
             wav_seperate = self.model.generate_audio(tokens, pmt_wav, vocal_wav, bgm_wav)
 
         return wav_seperate[0]
-
-def build_levo_inference():
-    cfg_path = './conf/infer.yaml'
-    return LeVoInference(cfg_path)
-
-if __name__ == '__main__':
-    import sys
-    import os
-    import time
-    import json
-    import torchaudio
-
-    cfg_path = sys.argv[1]
-    save_dir = sys.argv[2]
-    input_jsonl = sys.argv[3]
-
-    model = LeVoInference(cfg_path)
-    
-    os.makedirs(save_dir + "/audios", exist_ok=True)
-
-    with open(input_jsonl, "r") as fp:
-        lines = fp.readlines()
-
-    for line in lines:
-        item = json.loads(line)
-        target_wav_name = f"{save_dir}/audios/{item['idx']}.flac"
-        descriptions = item["descriptions"]
-        lyric = item["gt_lyric"]
-        prompt_audio_path = item['prompt_audio_path']
-        
-        wav = model(lyric, descriptions, prompt_audio_path)
-
-        torchaudio.save(target_wav_name, wav.cpu().float(), model.cfg.sample_rate)
-
-
