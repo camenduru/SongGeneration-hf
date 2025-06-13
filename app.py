@@ -66,12 +66,14 @@ def generate_song(lyric, description=None, prompt_audio=None, genre=None, cfg_co
     # format lyric
     lyric = lyric.replace("[intro]", "[intro-short]").replace("[inst]", "[inst-short]").replace("[outro]", "[outro-short]")
     paragraphs = [p.strip() for p in lyric.strip().split('\n\n') if p.strip()]
+    if len(paragraphs) < 1:
+        return None, json.dumps("Lyrics can not be left blank")
     paragraphs_norm = []
     for para in paragraphs:
         lines = para.splitlines()
         struct_tag = lines[0].strip().lower()
         if struct_tag not in STRUCTS:
-            return None, json.dumps(f"segments should start with a structure tag in {STRUCTS}")
+            return None, json.dumps(f"Segments should start with a structure tag in {STRUCTS}")
         if struct_tag in ['[verse]', '[chorus]', '[bridge]']:
             if len(lines) < 2 or not [line.strip() for line in lines[1:] if line.strip()]:
                 return None, json.dumps("The following segments require lyrics: [verse], [chorus], [bridge]")

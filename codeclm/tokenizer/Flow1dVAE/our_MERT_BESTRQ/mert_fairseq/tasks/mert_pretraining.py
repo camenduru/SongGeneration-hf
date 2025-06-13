@@ -20,8 +20,7 @@ from fairseq.tasks import register_task
 from fairseq.tasks.fairseq_task import FairseqTask
 from omegaconf import MISSING
 
-# from ..data.mert_dataset import MERTDataset
-from ..data.mert_dataset import MERTDataset #这么做感觉有大问题，得换个办法
+from ..data.mert_dataset import MERTDataset
 from ..data.ark_dataset import ArkDataset
 
 logger = logging.getLogger(__name__)
@@ -32,8 +31,6 @@ class LabelEncoder(object):
         self.dictionary = dictionary
 
     def __call__(self, label: str) -> List[str]:
-        # @yizhilll: https://fairseq.readthedocs.io/en/latest/_modules/fairseq/data/dictionary.html \
-        # encode_line return a torch.IntTensor, should be all 1 for vanila HuBERT
         return self.dictionary.encode_line(
             label,
             append_eos=False,
@@ -45,17 +42,6 @@ class PaddedNumpyLabelEncoder(object):
         pass
 
     def __call__(self, label):
-        # @yizhilll: https://fairseq.readthedocs.io/en/latest/_modules/fairseq/data/dictionary.html \
-        # encode_line return a torch.IntTensor, should be all 1 for vanila HuBERT
-        # return self.dictionary.encode_line(
-        #     label,
-        #     append_eos=False,
-        #     add_if_not_exist=False,
-        # )
-        # if isisntance(label, np.memmap):
-
-        # assert isisntance(label, np.memmap)
-        # t = torch.IntTensor(np.asarray(label).copy())
         t = torch.IntTensor(np.asarray(label))
         t = t[t>=0] # remove padded -1 values at the end
         return t
@@ -262,9 +248,7 @@ class MERTPretrainingTask(FairseqTask):
         else:
             self.state.add_factory("dictionaries", self.load_dictionaries)
 
-        self.blank_symbol = "<s>"
-        
-        # @yizhilll: use eval() to pass list parameters, skirt the fairseq/torch error:  Can't pickle <enum 'Choices'>: attribute lookup Choices on fairseq.dataclass.constants failed
+        self.blank_symbol = "<s>"        
         self.augmentation_effects = eval(self.cfg.augmentation_effects)
         self.augmentation_probs = eval(self.cfg.augmentation_probs)
         if len(self.augmentation_effects) > 0:
@@ -321,14 +305,6 @@ class MERTPretrainingTask(FairseqTask):
             return self.cfg.data
         return self.cfg.label_dir
 
-    # def has_sharded_data(self, split):
-    #     """overwrite this function for let the trainier do dataset reload for changing the the dynamic croppings"""
-    #     logger.info(f"check whether to re-load dataset for epoch {epoch} by overwritting task.has_sharded_data()")
-    #     # find the threshold that holds epoch \in [threshold, next_threshold)
-    #     is_reload_dataset = epoch in self.dynamic_crops_epoches
-
-    #     return os.pathsep in getattr(self.cfg, "data", "") or is_reload_dataset
-    # def is_force_load_dataset(self, epoch):
     def is_force_load_dataset(self, epoch, training_restore=False):
         # find the threshold that holds epoch \in [threshold, next_threshold)
         return (epoch in self.dynamic_crops_epoches) or training_restore or (self.cfg.sharding_data > 1)
@@ -340,15 +316,6 @@ class MERTPretrainingTask(FairseqTask):
 
     def set_dynamic_crop_max_sample(self, epoch):
         """ force to set the max_sample_size config for the dynamic cropping function"""
-        # pass
-        # @yizhilll: the parameter "epoch" is passed into this funciton in trainer.py#688,
-        # containing in "**kwargs"
-        # if 'train' in split:
-            # epoch = kwargs['epoch']
-
-        # find the threshold that holds epoch \in [threshold, next_threshold)
-        # is_reload_dataset = epoch in self.dynamic_crops_epoches # test again
-        # if is_reload_dataset:
         if epoch in self.dynamic_crops_epoches:
             for idx in range(len(self.dynamic_crops_epoches)):
                 if (idx == len(self.dynamic_crops_epoches)-1) or \

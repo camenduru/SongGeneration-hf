@@ -247,15 +247,3 @@ class ChromaSpectrogram(torch.nn.Module):
             chroma_spectrogram[chroma_spectrogram < 0] = 0.0
             chroma_spectrogram = torch.nn.functional.normalize(chroma_spectrogram, p=2, dim=-2)
         return chroma_spectrogram
-    
-if __name__ == '__main__':
-    import numpy as np 
-    import librosa
-    audio_path = 'speech_data/pretrain/music_42/226849998.flac'
-    sr = 24000
-    freq = 75
-    hop = int(sr // freq)
-    y, _sr = librosa.load(audio_path, duration=5, sr=sr)
-
-    chroma_extractor = ChromaSpectrogram(sample_rate=sr, hop_length=hop, n_fft=2048, use_cqt=True)
-    chroma_tr = chroma_extractor(torch.from_numpy(y)).numpy()

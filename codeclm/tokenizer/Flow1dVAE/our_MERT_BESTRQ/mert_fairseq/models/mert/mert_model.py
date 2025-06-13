@@ -1293,10 +1293,8 @@ class MERTModel(BaseFairseqModel):
         feat_tsz = features.size(2)
         targ_tsz = min([t.size(1) for t in target_list])
         if self.feat2tar_ratio * feat_tsz > targ_tsz:
-            # @yizhilll: if feature * 2 > 3000, then crop the features
             feat_tsz = int(targ_tsz / self.feat2tar_ratio)
             features = features[..., :feat_tsz]
-        # @yizhilll: select only the first pseoudo label if there are multiple labels
         target_inds = torch.arange(feat_tsz).float() * self.feat2tar_ratio
         target_list = [t[:, target_inds.long()] for t in target_list]
         return features, target_list
@@ -1507,8 +1505,6 @@ class MERTModel(BaseFairseqModel):
 
         if not self.skip_masked:
             masked_indices = torch.logical_and(~padding_mask, mask_indices)
-            
-            # @yizhilll: TODO merge the codes heredui
             if self.random_codebook <= 0:
                 proj_x_m = self.final_proj(x[masked_indices]) #将特征投射到一个更低维的空间
                 if self.untie_final_proj:

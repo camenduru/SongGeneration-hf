@@ -274,11 +274,6 @@ class MERTDataset(FairseqDataset):
         dataset_len:int = 128*3000,
         clip_secs = 5,
     ):
-        # self.audio_root, self.audio_names, inds, tot, self.sizes = load_audio(
-        #     manifest_path, max_keep_sample_size, min_keep_sample_size
-        # )
-        
-        # manifest_path = '/apdcephfs_cq2/share_1297902/speech_user/erichtchen/shixisheng/zhouyz/MERT/music_data/all_v4/train.json'
         self.sample_rate = sample_rate
         self.shuffle = shuffle
         self.random_crop = random_crop
@@ -308,15 +303,8 @@ class MERTDataset(FairseqDataset):
                 self.label_list = [load_label(p, inds, tot) for p in label_paths]        
         else:
             self.label_paths = label_paths
-            # self.label_offsets_list = [
-            #     load_label_offset(p, inds, tot) for p in label_paths
-            # ]
+
         assert label_processors is None or len(label_processors) == self.num_labels
-        # logger.info('skip verify labels and audio lengths')
-        # for label_path, label_rate in zip(label_paths, self.label_rates):
-        #     verify_label_lengths(
-        #         self.sizes, sample_rate, label_path, label_rate, inds, tot
-        #     )
 
         self.max_sample_size = (
             max_sample_size if max_sample_size is not None else sys.maxsize
@@ -330,9 +318,6 @@ class MERTDataset(FairseqDataset):
 
         self.augmentation_effects = augmentation_effects
         self.augmentation_probs = augmentation_probs
-        # if len(self.augmentation_effects) > 0:
-            # self.augmentor_init()
-            # self.apply_augmentation = self.augmentation_factry(sample_rate)
 
         self.inbatch_noise_augment_len_range = inbatch_noise_augment_len_range
         self.inbatch_noise_augment_number_range = inbatch_noise_augment_number_range
@@ -397,10 +382,7 @@ class MERTDataset(FairseqDataset):
                 
         return augmented_audio
     def get_audio_by_slice(self,index):
-        
-        # wav_path = os.path.join('/apdcephfs/share_1316500/cloudezhou/MERT/MERT/converted', self.audio_names[index])
         wav_path = self.datas[index]['path']
-        # print(wav_path)
         audio_info =  torchaudio.info(wav_path)
         origin_sample_rate = audio_info.sample_rate
         origin_duration = audio_info.num_frames / origin_sample_rate
@@ -408,32 +390,14 @@ class MERTDataset(FairseqDataset):
         wav, *ignored = self.reader(wav_path, origin_duration,origin_sample_rate)
         wav = wav.float()
         
-        # _path, slice_ptr = parse_path(wav_path) #这个应该也要改
-        # original way
-        # if len(slice_ptr) == 0:
-        #     wav, cur_sample_rate = sf.read(_path)
-        # else:
-        #     assert _path.endswith(".zip")
-        #     data = read_from_stored_zip(_path, slice_ptr[0], slice_ptr[1])
-        #     f = io.BytesIO(data)
-        #     wav, cur_sample_rate = sf.read(f)
-        # wav = torch.from_numpy(wav).float()
-        # print(wav.shape)
         wav = wav.permute(1,0)
         wav = self.postprocess(wav, self.sample_rate) #降至单个声道，确认采样率，归一化
-        # print(wav.shape)
-
-        # wav = wav.squeeze(0)
         return wav
+
     def get_audio(self, index):
         import soundfile as sf
-
-        # wav_path = os.path.join(self.audio_root, self.audio_names[index])
-        wav_path = os.path.join('/apdcephfs/share_1316500/cloudezhou/MERT/MERT/converted', self.audio_names[index])
-        # print(wav_path)
-        # self.reader()
-        _path, slice_ptr = parse_path(wav_path) #这个应该也要改
-        # original way
+        wav_path = self.audio_names[index]
+        _path, slice_ptr = parse_path(wav_path)
         if len(slice_ptr) == 0:
             wav, cur_sample_rate = sf.read(_path)
         else:
@@ -448,8 +412,6 @@ class MERTDataset(FairseqDataset):
         return wav
 
     def get_label(self, index, label_idx):
-        #label_idx 表示第label_idx个字典，默认8个
-
         if self.store_labels and (not self.npmemmap):
             label = self.label_list[label_idx][index]
         elif self.store_labels and self.npmemmap:
@@ -570,11 +532,6 @@ class MERTDataset(FairseqDataset):
             cqt_labels = self.encoder_cqt_model(collated_audios.float(), forward_type='compute_cqt')
 
         for i, _ in enumerate(audios):
-            # compute cqt labels in advance
-            # cqt_labels
-
-            # yizhilll: apply audio augmentation effects here
-            # the audio should be as the type torch.Tensor, in the shape [1, length] TODO?
             if len(self.augmentation_effects) > 0:
                 with torch.no_grad():
                     for effect, prob in zip(self.augmentation_effects, self.augmentation_probs):
@@ -597,12 +554,12 @@ class MERTDataset(FairseqDataset):
 
     def collater_frm_label(self, targets, audio_size, audio_starts, label_rate, pad):
         assert label_rate > 0
-        s2f = label_rate / self.sample_rate  # @yizhilll: 0.00625 for 100Hz and 16k sr
-        frm_starts = [int(round(s * s2f)) for s in audio_starts] # @yizhilll: should be all 0 if the audios are not croped
-        frm_size = int(round(audio_size * s2f)) # @yizhilll: this is the expected total number of given pseudo labels
+        s2f = label_rate / self.sample_rate  
+        frm_starts = [int(round(s * s2f)) for s in audio_starts] 
+        frm_size = int(round(audio_size * s2f)) 
         if not self.pad_audio:
-            rem_size = [len(t) - s for t, s in zip(targets, frm_starts)] # @yizhilll: what does this mean?
-            frm_size = min(frm_size, *rem_size) # @yizhilll: anyway, this should keep 3000 for 30s audio
+            rem_size = [len(t) - s for t, s in zip(targets, frm_starts)] 
+            frm_size = min(frm_size, *rem_size) 
         targets = [t[s : s + frm_size] for t, s in zip(targets, frm_starts)]
         logger.debug(f"audio_starts={audio_starts}")
         logger.debug(f"frame_starts={frm_starts}")
