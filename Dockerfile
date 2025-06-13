@@ -1,4 +1,4 @@
-FROM juhayna/song-generation-levo:v0.2
+FROM juhayna/song-generation-levo:hf0613
 
 USER root
 
