@@ -2,8 +2,10 @@ FROM juhayna/song-generation-levo:hf0613
 
 USER root
 
-RUN yum install -y git-lfs && \
-    git lfs install
+RUN apt-get update && \
+    apt-get install -y git-lfs && \
+    git lfs install && \
+    rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -u 1000 user
 USER user
