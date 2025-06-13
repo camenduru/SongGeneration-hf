@@ -14,7 +14,7 @@ print("Successful downloaded model.")
 from levo_inference import LeVoInference
 
 # 模型初始化
-MODEL = LeVoInference(op.join(APP_DIR, "ckpt/songgeneration_base_zn/"))
+MODEL = LeVoInference(op.join(APP_DIR, "ckpt/songgeneration_base_zh/"))
 
 EXAMPLE_LYRICS = """
 [intro-short]
