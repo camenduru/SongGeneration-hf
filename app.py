@@ -61,6 +61,7 @@ def generate_song(lyric, description=None, prompt_audio=None, genre=None, cfg_co
     global STRUCTS
     params = {'cfg_coef':cfg_coef, 'temperature':temperature, 'top_k':top_k}
     params = {k:v for k,v in params.items() if v is not None}
+    vocal_structs = ['[verse]', '[chorus]', '[bridge]']
     sample_rate = MODEL.cfg.sample_rate
     
     # format lyric
@@ -69,12 +70,14 @@ def generate_song(lyric, description=None, prompt_audio=None, genre=None, cfg_co
     if len(paragraphs) < 1:
         return None, json.dumps("Lyrics can not be left blank")
     paragraphs_norm = []
+    vocal_flag = False
     for para in paragraphs:
         lines = para.splitlines()
         struct_tag = lines[0].strip().lower()
         if struct_tag not in STRUCTS:
             return None, json.dumps(f"Segments should start with a structure tag in {STRUCTS}")
-        if struct_tag in ['[verse]', '[chorus]', '[bridge]']:
+        if struct_tag in vocal_structs:
+            vocal_flag = True
             if len(lines) < 2 or not [line.strip() for line in lines[1:] if line.strip()]:
                 return None, json.dumps("The following segments require lyrics: [verse], [chorus], [bridge]")
             else:
@@ -88,6 +91,8 @@ def generate_song(lyric, description=None, prompt_audio=None, genre=None, cfg_co
             else:
                 new_para_str = struct_tag
         paragraphs_norm.append(new_para_str)
+    if not vocal_flag:
+        return None, json.dumps(f"The lyric must contain at least one of the following structures: {vocal_structs}")
     lyric_norm = " ; ".join(paragraphs_norm)
 
     # format prompt 

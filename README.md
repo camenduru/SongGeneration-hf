@@ -26,4 +26,4 @@ Since the model is trained based on data longer than 1 minute, if the given lyri
 
 ## License
 
-The code and weights in this repository is released under the MIT license as found in the [LICENSE](LICENSE) file.
+The code and weights in this repository is released in the [LICENSE](LICENSE)  file.
