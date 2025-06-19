@@ -7,7 +7,7 @@ def download_model(local_dir):
     downloaded_path = snapshot_download(
         repo_id=repo_id,
         local_dir=local_dir,
-        revision="de30f7b",
+        revision="0c80d30",
         token=os.environ.get("HF_TOKEN"), 
         ignore_patterns=['.git*']
     )
