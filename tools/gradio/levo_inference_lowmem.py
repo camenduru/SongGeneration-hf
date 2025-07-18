@@ -115,9 +115,9 @@ class LeVoInference(torch.nn.Module):
             
         with torch.no_grad():
             if melody_is_wav:
-                wav_seperate = self.model.generate_audio(tokens, pmt_wav, vocal_wav, bgm_wav, gen_type=gen_type)
+                wav_seperate = model.generate_audio(tokens, pmt_wav, vocal_wav, bgm_wav, gen_type=gen_type)
             else:
-                wav_seperate = self.model.generate_audio(tokens, gen_type=gen_type)
+                wav_seperate = model.generate_audio(tokens, gen_type=gen_type)
 
         del seperate_tokenizer
         del model
