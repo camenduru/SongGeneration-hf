@@ -4,17 +4,23 @@ from datetime import datetime
 import yaml
 import time
 import re
+import os
 import os.path as op
+import torch
 from download import download_model
+
 # 下载模型
 APP_DIR = op.dirname(op.abspath(__file__))
 download_model(APP_DIR)
+base_full_path = op.join(APP_DIR, "ckpt", "songgeneration_base_full")
+os.makedirs(base_full_path, exist_ok=True)
+download_model(base_full_path, repo_id="lglg666/SongGeneration-base-full", revision="19ebdb6")
 print("Successful downloaded model.")
 
 from levo_inference import LeVoInference
 
 # 模型初始化
-MODEL = LeVoInference(op.join(APP_DIR, "ckpt/songgeneration_base/"))
+MODEL = LeVoInference(base_full_path)
 
 EXAMPLE_LYRICS = """
 [intro-short]
@@ -105,7 +111,7 @@ def generate_song(lyric, description=None, prompt_audio=None, genre=None, cfg_co
     progress(0.0, "Start Generation")
     start = time.time()
     
-    audio_data = MODEL(lyric_norm, description, prompt_audio, genre, op.join(APP_DIR, "ckpt/prompt.pt"), gen_type, params).cpu().permute(1, 0).float().numpy()
+    audio_data = MODEL(lyric_norm, description, prompt_audio, genre, op.join(APP_DIR, "tools/new_prompt.pt"), gen_type, params).cpu().permute(1, 0).float().numpy()
 
     end = time.time()
     
@@ -246,5 +252,6 @@ lyrics
 
 # 启动应用
 if __name__ == "__main__":
+    torch.set_num_threads(1)
     demo.launch(server_name="0.0.0.0", server_port=7860)
 
