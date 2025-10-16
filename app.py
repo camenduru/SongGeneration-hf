@@ -23,7 +23,7 @@ from levo_inference import LeVoInference
 MODEL = LeVoInference(base_full_path)
 
 EXAMPLE_LYRICS = """
-[intro-short]
+[intro-medium]
 
 [verse]
 夜晚的街灯闪烁
@@ -33,6 +33,18 @@ EXAMPLE_LYRICS = """
 在心头无法抹去
 那些曾经的甜蜜
 如今只剩我独自回忆
+
+[chorus]
+回忆的温度还在
+你却已不在
+我的心被爱填满
+却又被思念刺痛
+音乐的节奏奏响
+我的心却在流浪
+没有你的日子
+我该如何继续向前
+
+[inst-medium]
 
 [verse]
 手机屏幕亮起
@@ -54,7 +66,7 @@ EXAMPLE_LYRICS = """
 没有你的日子
 我该如何继续向前
 
-[outro-short]
+[outro-medium]
 """.strip()
 
 with open(op.join(APP_DIR, 'conf/vocab.yaml'), 'r', encoding='utf-8') as file:
@@ -160,9 +172,9 @@ lyrics
             with gr.Tabs(elem_id="extra-tabs"):
                 with gr.Tab("Genre Select"):
                     genre = gr.Radio(
-                        choices=["Pop", "R&B", "Dance", "Jazz", "Folk", "Rock", "Chinese Style", "Chinese Tradition", "Metal", "Reggae", "Chinese Opera", "Auto"],
+                        choices=["Auto", "Pop", "R&B", "Dance", "Jazz", "Folk", "Rock", "Chinese Style", "Chinese Tradition", "Metal", "Reggae", "Chinese Opera"],
                         label="Genre Select(Optional)",
-                        value="Pop",
+                        value="Auto",
                         interactive=True,
                         elem_id="single-select-radio"
                     )
