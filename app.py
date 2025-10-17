@@ -12,7 +12,6 @@ import numpy as np
 import tempfile
 
 from download import download_model
-from levo_inference import LeVoInference
 
 # 下载模型
 APP_DIR = op.dirname(op.abspath(__file__))
@@ -23,6 +22,7 @@ download_model(base_full_path, repo_id="lglg666/SongGeneration-base-full", revis
 print("Successful downloaded model.")
 
 # 模型初始化
+from levo_inference import LeVoInference
 MODEL = LeVoInference(base_full_path)
 
 EXAMPLE_LYRICS = """
