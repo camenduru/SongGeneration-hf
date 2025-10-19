@@ -16,14 +16,14 @@ from download import download_model
 # 下载模型
 APP_DIR = op.dirname(op.abspath(__file__))
 download_model(APP_DIR)
-# base_full_path = op.join(APP_DIR, "ckpt", "songgeneration_base_full")
-# os.makedirs(base_full_path, exist_ok=True)
+base_full_path = op.join(APP_DIR, "ckpt", "songgeneration_large")
+os.makedirs(base_full_path, exist_ok=True)
 download_model(op.join(APP_DIR, "ckpt"), repo_id="lglg666/SongGeneration-large", revision="75e2043")
 print("Successful downloaded model.")
 
 # 模型初始化
 from levo_inference import LeVoInference
-MODEL = LeVoInference(op.join(APP_DIR, "ckpt", "SongGeneration-large"))
+MODEL = LeVoInference(base_full_path)
 
 EXAMPLE_LYRICS = """
 [intro-medium]
