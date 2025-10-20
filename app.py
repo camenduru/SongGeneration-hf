@@ -89,7 +89,7 @@ def save_as_flac(sample_rate, audio_data):
 
 
 # 模拟歌曲生成函数
-def generate_song(lyric, description=None, prompt_audio=None, genre=None, cfg_coef=None, temperature=None, top_k=None, gen_type="mixed", progress=gr.Progress(track_tqdm=True)):
+def generate_song(lyric, description=None, prompt_audio=None, genre=None, cfg_coef=None, temperature=0.1, top_k=-1, gen_type="mixed", progress=gr.Progress(track_tqdm=True)):
     global MODEL
     global STRUCTS
     params = {'cfg_coef':cfg_coef, 'temperature':temperature, 'top_k':top_k}
@@ -225,19 +225,19 @@ lyrics
                     minimum=0.1,
                     maximum=2.0,
                     step=0.1,
-                    value=0.9,
+                    value=0.75,
                     interactive=True,
                     elem_id="temperature",
                 )
-                top_k = gr.Slider(
-                    label="Top-K",
-                    minimum=1,
-                    maximum=100,
-                    step=1,
-                    value=50,
-                    interactive=True,
-                    elem_id="top_k",
-                )
+                # top_k = gr.Slider(
+                #     label="Top-K",
+                #     minimum=1,
+                #     maximum=100,
+                #     step=1,
+                #     value=50,
+                #     interactive=True,
+                #     elem_id="top_k",
+                # )
             with gr.Row():
                 generate_btn = gr.Button("Generate Song", variant="primary")
                 generate_bgm_btn = gr.Button("Generate Pure Music", variant="primary")
@@ -268,12 +268,12 @@ lyrics
     # 生成按钮点击事件
     generate_btn.click(
         fn=generate_song,
-        inputs=[lyric, description, prompt_audio, genre, cfg_coef, temperature, top_k],
+        inputs=[lyric, description, prompt_audio, genre, cfg_coef, temperature, gr.State(-1)],
         outputs=[output_audio, output_json]
     )
     generate_bgm_btn.click(
         fn=generate_song,
-        inputs=[lyric, description, prompt_audio, genre, cfg_coef, temperature, top_k, gr.State("bgm")],
+        inputs=[lyric, description, prompt_audio, genre, cfg_coef, temperature, gr.State(-1), gr.State("bgm")],
         outputs=[output_audio, output_json]
     )
     
