@@ -10,7 +10,8 @@ def download_model(local_dir, repo_id="tencent/SongGeneration", revision="aa9d1b
         local_dir=local_dir,
         revision=revision,
         token=os.environ.get("HF_TOKEN"), 
-        ignore_patterns=['.git*']
+        ignore_patterns=['.git*'],
+        endpoint="https://hf-mirror.com"
     )
     print(f"File downloaded to:{downloaded_path}")
 
