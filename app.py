@@ -16,12 +16,13 @@ from download import download_model
 # 下载模型
 APP_DIR = op.dirname(op.abspath(__file__))
 download_model(APP_DIR)
-download_model(op.join(APP_DIR, "ckpt"), repo_id="waytan22/SongGeneration-v1.5-beta", revision="db10f47")
+large_model_path = op.join(APP_DIR, "ckpt", "SongGeneration-v1.5-beta")
+download_model(large_model_path, repo_id="waytan22/SongGeneration-v1.5-beta", revision="db10f47")
 print("Successful downloaded model.")
 
 # 模型初始化
 from levo_inference import LeVoInference
-MODEL = LeVoInference(op.join(APP_DIR, "ckpt", "SongGeneration-v1.5-beta"))
+MODEL = LeVoInference(large_model_path)
 
 EXAMPLE_LYRICS = """
 [intro-medium]
