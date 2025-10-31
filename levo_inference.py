@@ -12,7 +12,7 @@ import json
 import numpy as np
 from omegaconf import OmegaConf
 
-from codeclm.trainer.codec_song_pl import CodecLM_PL
+from codeclm.models import builders
 from codeclm.models import CodecLM
 
 from separator import Separator
@@ -36,20 +36,24 @@ class LeVoInference(torch.nn.Module):
         self.max_duration = self.cfg.max_dur
 
         # Define model or load pretrained model
-        model_light = CodecLM_PL(self.cfg, pt_path)
+        audiolm = builders.get_lm_model(self.cfg, version='v1.5')
+        checkpoint = torch.load(pt_path, map_location='cpu')
+        audiolm_state_dict = {k.replace('audiolm.', ''): v for k, v in checkpoint.items() if k.startswith('audiolm')}
+        audiolm.load_state_dict(audiolm_state_dict, strict=False)
+        audiolm = audiolm.eval()
+        audiolm = audiolm.cuda().to(torch.float16)
 
-        model_light = model_light.eval().cuda()
-        model_light.audiolm.cfg = self.cfg
+        audio_tokenizer = builders.get_audio_tokenizer_model(self.cfg.audio_tokenizer_checkpoint, self.cfg)
+        audio_tokenizer = audio_tokenizer.eval()
 
-        self.model_lm = model_light.audiolm
-        self.model_audio_tokenizer = model_light.audio_tokenizer
-        self.model_seperate_tokenizer = model_light.seperate_tokenizer
+        seperate_tokenizer = builders.get_audio_tokenizer_model(self.cfg.audio_tokenizer_checkpoint_sep, self.cfg)
+        seperate_tokenizer = seperate_tokenizer.eval()
 
         self.model = CodecLM(name = "tmp",
-            lm = self.model_lm,
-            audiotokenizer = self.model_audio_tokenizer,
+            lm = audiolm,
+            audiotokenizer = audio_tokenizer,
             max_duration = self.max_duration,
-            seperate_tokenizer = self.model_seperate_tokenizer,
+            seperate_tokenizer = seperate_tokenizer,
         )
         self.separator = Separator()
 

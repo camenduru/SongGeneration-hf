@@ -14,9 +14,23 @@ import gc
 from codeclm.trainer.codec_song_pl import CodecLM_PL
 from codeclm.models import CodecLM
 from third_party.demucs.models.pretrained import get_model_from_yaml
-
+import re
 
 auto_prompt_type = ['Pop', 'R&B', 'Dance', 'Jazz', 'Folk', 'Rock', 'Chinese Style', 'Chinese Tradition', 'Metal', 'Reggae', 'Chinese Opera', 'Auto']
+
+def check_language_by_text(text):
+    chinese_pattern = re.compile(r'[\u4e00-\u9fff]')
+    english_pattern = re.compile(r'[a-zA-Z]')
+    chinese_count = len(re.findall(chinese_pattern, text))
+    english_count = len(re.findall(english_pattern, text))
+    chinese_ratio = chinese_count / len(text)
+    english_ratio = english_count / len(text)
+    if chinese_ratio >= 0.2:
+        return "zh"
+    elif english_ratio >= 0.5:
+        return "en"
+    else:
+        return "en"
 
 class Separator:
     def __init__(self, dm_model_path='third_party/demucs/ckpt/htdemucs.pth', dm_config_path='third_party/demucs/ckpt/htdemucs.yaml', gpu_id=0) -> None:
@@ -80,7 +94,8 @@ def parse_args():
                       help='Whether to use low memory mode (default: False)')
     return parser.parse_args()
 
-def generate(args):
+def generate(args, version = 'v1.0'):
+    torch.set_num_threads(1)
     ckpt_path = args.ckpt_path
     input_jsonl = args.input_jsonl
     save_dir = args.save_dir
@@ -95,10 +110,9 @@ def generate(args):
     
 
     separator = Separator()
-    auto_prompt = torch.load('ckpt/prompt.pt')
+    auto_prompt = torch.load('tools/new_auto_prompt.pt')
     audio_tokenizer = builders.get_audio_tokenizer_model(cfg.audio_tokenizer_checkpoint, cfg)
     audio_tokenizer = audio_tokenizer.eval().cuda()
-    merge_prompt = [item for sublist in auto_prompt.values() for item in sublist]
     with open(input_jsonl, "r") as fp:
         lines = fp.readlines()
 
@@ -145,8 +159,9 @@ def generate(args):
             melody_is_wav = False
         elif "auto_prompt_audio_type" in item:
             assert item["auto_prompt_audio_type"] in auto_prompt_type, f"auto_prompt_audio_type {item['auto_prompt_audio_type']} not found"
-            if item["auto_prompt_audio_type"] == "Auto": 
-                prompt_token = merge_prompt[np.random.randint(0, len(merge_prompt))]
+            if item['auto_prompt_audio_type'] == 'Auto':
+                lang = check_language_by_text(item['gt_lyric'])
+                prompt_token = auto_prompt['Auto'][lang][np.random.randint(0, len(auto_prompt['Auto'][lang]))]
             else:
                 prompt_token = auto_prompt[item["auto_prompt_audio_type"]][np.random.randint(0, len(auto_prompt[item["auto_prompt_audio_type"]]))]
             pmt_wav = prompt_token[:,[0],:]
@@ -168,7 +183,7 @@ def generate(args):
 
     del audio_tokenizer
     del separator
-
+    
     torch.cuda.empty_cache()
 
     if "audio_tokenizer_checkpoint_sep" in cfg.keys():
@@ -187,7 +202,7 @@ def generate(args):
             item['bgm_wav'] = bgm_wav
 
     torch.cuda.empty_cache()
-    audiolm = builders.get_lm_model(cfg)
+    audiolm = builders.get_lm_model(cfg, version=version)
     checkpoint = torch.load(ckpt_path, map_location='cpu')
     audiolm_state_dict = {k.replace('audiolm.', ''): v for k, v in checkpoint.items() if k.startswith('audiolm')}
     audiolm.load_state_dict(audiolm_state_dict, strict=False)
@@ -216,7 +231,11 @@ def generate(args):
 
     for item in new_items:
         lyric = item["gt_lyric"]
-        descriptions = item["descriptions"] if "descriptions" in item else None
+        if version == 'v1.0':
+            descriptions = item["descriptions"] if "descriptions" in item else None
+        else:
+            descriptions = item["descriptions"] if "descriptions" in item else '.'
+            descriptions = '[Musicality-very-high]' + ', ' + descriptions
         pmt_wav = item['pmt_wav']
         vocal_wav = item['vocal_wav']
         bgm_wav = item['bgm_wav']
@@ -280,6 +299,7 @@ def generate(args):
             fw.writelines(json.dumps(item, ensure_ascii=False)+"\n")
 
 def generate_lowmem(args):
+    torch.set_num_threads(1)
     ckpt_path = args.ckpt_path
     input_jsonl = args.input_jsonl
     save_dir = args.save_dir
@@ -304,8 +324,7 @@ def generate_lowmem(args):
         separator = Separator()
         audio_tokenizer = builders.get_audio_tokenizer_model(cfg.audio_tokenizer_checkpoint, cfg)
         audio_tokenizer = audio_tokenizer.eval().cuda()
-    auto_prompt = torch.load('ckpt/prompt.pt')
-    merge_prompt = [item for sublist in auto_prompt.values() for item in sublist]
+    auto_prompt = torch.load('tools/new_prompt.pt')
     new_items = []
     for line in lines:
         item = json.loads(line)
@@ -345,10 +364,7 @@ def generate_lowmem(args):
             melody_is_wav = False
         elif "auto_prompt_audio_type" in item:
             assert item["auto_prompt_audio_type"] in auto_prompt_type, f"auto_prompt_audio_type {item['auto_prompt_audio_type']} not found"
-            if item["auto_prompt_audio_type"] == "Auto": 
-                prompt_token = merge_prompt[np.random.randint(0, len(merge_prompt))]
-            else:
-                prompt_token = auto_prompt[item["auto_prompt_audio_type"]][np.random.randint(0, len(auto_prompt[item["auto_prompt_audio_type"]]))]
+            prompt_token = auto_prompt[item["auto_prompt_audio_type"]][np.random.randint(0, len(auto_prompt[item["auto_prompt_audio_type"]]))]
             pmt_wav = prompt_token[:,[0],:]
             vocal_wav = prompt_token[:,[1],:]
             bgm_wav = prompt_token[:,[2],:]
@@ -471,7 +487,8 @@ def generate_lowmem(args):
     seperate_tokenizer.model.model.device = torch.device(device)
     seperate_tokenizer = seperate_tokenizer.eval()
 
-    offload_wav_tokenizer_diffusion =  True if 'offload' in cfg.keys() and 'wav_tokenizer_diffusion' in cfg.offload else False
+    # offload_wav_tokenizer_diffusion =  True if 'offload' in cfg.keys() and 'wav_tokenizer_diffusion' in cfg.offload else False
+    offload_wav_tokenizer_diffusion =  False
     if offload_wav_tokenizer_diffusion:
         sep_offload_param = OffloadParamParse.parse_config(seperate_tokenizer, cfg.offload.wav_tokenizer_diffusion)
         sep_offload_param.show()
@@ -548,9 +565,9 @@ if __name__ == "__main__":
         res_mem = (total - reserved) / 1024 / 1024 / 1024
         print(f"reserved memory: {res_mem}GB")
 
-        model_name = args.ckpt_path.split("/")[-1]
-        assert model_name in ['songgeneration_base'], f'{model_name} is not supported, currently only songgeneration_base is supported'
-        if model_name == 'songgeneration_base':
+        model_name = args.ckpt_path.split("/")[-1].lower().replace('-', '_')
+        assert model_name in ['songgeneration_base', 'songgeneration_base_new', 'songgeneration_base_full', 'songgeneration_large', 'songgeneration_new_small', 'songgeneration_new_large', 'songgeneration_new_medium'], f'{model_name} is not supported, currently only songgeneration_base, songgeneration_base_new, songgeneration_base_full, songgeneration_large are supported. Please download correct files and rename the folder to the corresponding version name.'
+        if model_name == 'songgeneration_base' or model_name == 'songgeneration_base_new' or model_name == 'songgeneration_base_full':
             if res_mem > 24 and not args.low_mem:
                 print("use generate")
                 generate(args)
@@ -558,8 +575,20 @@ if __name__ == "__main__":
                 from codeclm.utils.offload_profiler import OffloadProfiler, OffloadParamParse
                 print("use generate_lowmem")
                 generate_lowmem(args)
+        elif model_name == 'songgeneration_large':
+            if res_mem > 36 and not args.low_mem:
+                print("use generate")
+                generate(args)
+            else:                
+                print("use generate_lowmem")   
+                from codeclm.utils.offload_profiler import OffloadProfiler, OffloadParamParse
+                generate_lowmem(args)
+        elif model_name == 'songgeneration_new_small' or model_name == 'songgeneration_new_large' or model_name == 'songgeneration_new_medium':
+            print("use generate")
+            generate(args, version = 'v1.5')
+
 
     else:
         print("CUDA is not available")
         exit()
-    
+

@@ -252,8 +252,6 @@ class PromptCondAudioDiffusion(nn.Module):
         unet_model_config_path=None,
         snr_gamma=None,
         uncondition=True,
-        out_paint=False,
-        ssl_path='ckpt/encode-s12k.pt'
     ):
         super().__init__()
 

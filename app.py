@@ -16,14 +16,12 @@ from download import download_model
 # 下载模型
 APP_DIR = op.dirname(op.abspath(__file__))
 download_model(APP_DIR)
-base_full_path = op.join(APP_DIR, "ckpt", "songgeneration-base-full")
-os.makedirs(base_full_path, exist_ok=True)
-download_model(base_full_path, repo_id="lglg666/SongGeneration-base-full", revision="19ebdb6")
+download_model(op.join(APP_DIR, "ckpt"), repo_id="waytan22/SongGeneration-v1.5-beta", revision="db10f47")
 print("Successful downloaded model.")
 
 # 模型初始化
 from levo_inference import LeVoInference
-MODEL = LeVoInference(base_full_path)
+MODEL = LeVoInference(op.join(APP_DIR, "ckpt", "SongGeneration-v1.5-beta"))
 
 EXAMPLE_LYRICS = """
 [intro-medium]
@@ -225,7 +223,7 @@ lyrics
                     minimum=0.1,
                     maximum=2.0,
                     step=0.1,
-                    value=0.75,
+                    value=0.8,
                     interactive=True,
                     elem_id="temperature",
                 )
@@ -268,12 +266,12 @@ lyrics
     # 生成按钮点击事件
     generate_btn.click(
         fn=generate_song,
-        inputs=[lyric, description, prompt_audio, genre, cfg_coef, temperature, gr.State(-1)],
+        inputs=[lyric, description, prompt_audio, genre, cfg_coef, temperature, gr.State(50)],
         outputs=[output_audio, output_json]
     )
     generate_bgm_btn.click(
         fn=generate_song,
-        inputs=[lyric, description, prompt_audio, genre, cfg_coef, temperature, gr.State(-1), gr.State("bgm")],
+        inputs=[lyric, description, prompt_audio, genre, cfg_coef, temperature, gr.State(50), gr.State("bgm")],
         outputs=[output_audio, output_json]
     )
     

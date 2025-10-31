@@ -8,7 +8,6 @@ import librosa
 import os
 import math
 import numpy as np
-from tools.get_1dvae_large import get_model
 import tools.torch_tools as torch_tools
 from safetensors.torch import load_file
 
@@ -24,9 +23,9 @@ class Tango:
         scheduler_name = "configs/scheduler/stable_diffusion_2.1_largenoise_sample.json"
         self.device = device
 
-        self.vae = get_model(vae_config, vae_model)
-        self.vae = self.vae.to(device)
-        self.vae=self.vae.eval()
+        # self.vae = get_model(vae_config, vae_model)
+        # self.vae = self.vae.to(device)
+        # self.vae=self.vae.eval()
         self.layer_num = layer_num
 
         self.MAX_DURATION = 360
@@ -254,37 +253,9 @@ class Tango:
         # print(fname, wave.shape)
         return wave
 
-    @torch.no_grad()
-    def sound2sound_vae(self, sound, prompt=None, steps=50, disable_progress=False):
-        min_samples = int(40 * 25) # 40ms per frame
-        hop_samples = min_samples // 4 * 3
-        ovlp_samples = min_samples - hop_samples
-        dur = 20
-
-        latent_list = []
-        for i in range(0, sound.shape[-1], dur*48000):
-            if(i+dur*2*48000 > sound.shape[-1]):
-                latent = tango.vae.encode_audio(sound.cuda()[None,:,i:])
-                break
-            else:
-                latent = tango.vae.encode_audio(sound.cuda()[None,:,i:i+dur*48000])
-            latent_list.append(latent)
-
-        output = None
-        for i in range(len(latent_list)):
-            print(i)
-            latent = latent_list[i]
-            cur_output = self.vae.decode_audio(latent)[0].detach().cpu()
-            if output is None:
-                output = cur_output
-            else:
-                output = torch.cat([output, cur_output], -1)
-        return output
-
     def to(self, device=None, dtype=None, non_blocking=False):
         if device is not None:
             self.device = device
             self.model.device = device
-        self.vae = self.vae.to(device, dtype, non_blocking)
         self.model = self.model.to(device, dtype, non_blocking)
         return self
